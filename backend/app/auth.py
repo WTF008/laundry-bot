@@ -103,6 +103,7 @@ def ensure_admin(db: Session) -> None:
         select(StaffUser.id).where(StaffUser.role == StaffRole.ADMIN, StaffUser.is_active).limit(1)
     )
     if exists:
+        link_admin_telegram(db)
         return
     s = get_settings()
     user = db.scalar(select(StaffUser).where(StaffUser.username == s.admin_username))
@@ -111,4 +112,22 @@ def ensure_admin(db: Session) -> None:
         db.add(user)
     user.role, user.is_active = StaffRole.ADMIN, True
     user.password_hash = hash_password(s.admin_password)
+    db.commit()
+    link_admin_telegram(db)
+
+
+def link_admin_telegram(db: Session) -> None:
+    """ADMIN_TELEGRAM_ID berilgan bo'lsa — uni ADMIN_USERNAME adminiga bog'laydi.
+    Shu Telegram ID boshqa xodimda bo'lsa, tegmaymiz."""
+    tg_id = get_settings().admin_telegram_id
+    if not tg_id:
+        return
+    admin = db.scalar(select(StaffUser).where(
+        StaffUser.username == get_settings().admin_username, StaffUser.role == StaffRole.ADMIN))
+    if admin is None or admin.telegram_id == tg_id:
+        return
+    other = db.scalar(select(StaffUser).where(StaffUser.telegram_id == tg_id, StaffUser.id != admin.id))
+    if other is not None:
+        return
+    admin.telegram_id = tg_id
     db.commit()

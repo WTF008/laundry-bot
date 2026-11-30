@@ -583,3 +583,18 @@ def test_telegram_staff_login_and_notifications(client):
     r = client.patch(f"/api/admin/staff/{me['id']}", headers=ADMIN, json={"telegram_id": None})
     assert r.json()["telegram_id"] is None
     assert client.post("/api/auth/telegram", headers={"X-Telegram-Init-Data": _signed_init_data(6862946049)}).status_code == 404
+
+
+def test_admin_telegram_id_linked_on_startup(monkeypatch):
+    from app.auth import link_admin_telegram
+    from app.config import get_settings
+    from app.database import SessionLocal
+    from app.models import StaffUser
+
+    monkeypatch.setattr(get_settings(), "admin_telegram_id", 6862946049)
+    with SessionLocal() as db:
+        link_admin_telegram(db)
+        admin = db.query(StaffUser).filter_by(username=get_settings().admin_username).one()
+        assert admin.telegram_id == 6862946049
+        admin.telegram_id = None
+        db.commit()

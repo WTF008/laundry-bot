@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     # Birinchi ishga tushishda yaratiladigan admin (bazada admin bo'lmasa)
     admin_username: str = "admin"
     admin_password: str = "admin12345"
+    admin_telegram_id: int | None = None   # Adminning Telegram ID'si (botda panel tugmasi uchun)
     session_hours: int = 24          # Kirish qancha vaqt amal qiladi
     login_max_attempts: int = 5      # Ketma-ket noto'g'ri parol soni
     login_lock_minutes: int = 5      # Shundan keyin bloklanish vaqti
