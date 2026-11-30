@@ -1,0 +1,16 @@
+# Netlify: faqat frontend (React + Vite). Backend Render'da turadi.
+[build]
+  base = "frontend"
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Backend manzili (Render). O'zgarsa, shu yerni yangilang
+  VITE_API_URL = "https://toza-kir-api.onrender.com"
+
+# React Router: /admin, /track va boshqa sahifalar yangilanganda 404 bo'lmasin
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
