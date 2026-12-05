@@ -13,6 +13,7 @@ from .routers import admin, auth, bot, courier, public, washer
 from .seed import seed
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # Telegram URL'ida bot tokeni bor — logga chiqmasin
 settings = get_settings()
 
 
