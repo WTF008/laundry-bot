@@ -88,6 +88,19 @@ class Customer(Base):
     orders: Mapped[list["Order"]] = relationship(back_populates="customer")
 
 
+class TelegramPhone(Base):
+    """Qaysi Telegram akkaunt qaysi raqamlar bilan ro'yxatdan o'tgan.
+    Bitta Telegram ID uchun raqamlar soni cheklangan (MAX_PHONES_PER_TELEGRAM)."""
+
+    __tablename__ = "telegram_phones"
+    __table_args__ = (UniqueConstraint("telegram_id", "phone", name="uq_telegram_phone"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    telegram_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    phone: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class GarmentType(Base):
     """Kiyim turi: ko'ylak, shim, palto..."""
 

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import registration
 from .config import get_settings
 from .auth import ensure_admin
 from .database import Base, SessionLocal, add_missing_columns, engine
@@ -39,6 +40,7 @@ async def lifespan(_: FastAPI):
     with SessionLocal() as db:
         seed(db)
         ensure_admin(db)
+        registration.backfill(db)
     if settings.admin_password == "admin12345":
         logging.getLogger("laundry").warning(
             "Admin paroli standart (admin12345)! Kirgach, darhol o'zgartiring."

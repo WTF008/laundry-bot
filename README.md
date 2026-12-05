@@ -43,6 +43,7 @@ Kiyimlarni yuvishga topshirish, kiyim turi va sonini kiritish, narxni hisoblash 
 **Telegram bot**
 - `/start`: telefon raqamni ulash tugmasi va Mini App'ni ochish
 - Kontakt yuborilgach buyurtmalar shu chatga bog'lanadi
+- **Bitta Telegram akkaunt ko'pi bilan 2 ta raqam bilan ro'yxatdan o'ta oladi**, 3-raqam bloklanadi (pastda batafsil)
 - `/orders`: faol buyurtmalar, `/status LS-00001`: bitta buyurtma holati
 - Avtomatik xabarlar: qabul qilindi, **tayyor**, topshirildi, bekor qilindi
 
@@ -66,6 +67,12 @@ Kiyimlarni yuvishga topshirish, kiyim turi va sonini kiritish, narxni hisoblash 
 - **Xavfsizlik:**
   - Buyurtmani faqat kod **va** telefon bilan ko'rish mumkin.
   - Botda faqat o'z kontaktini ulash mumkin (boshqa odamning kontaktini yuborib bo'lmaydi).
+  - **Bitta Telegram ID = ko'pi bilan 2 ta raqam** (`MAX_PHONES_PER_TELEGRAM`). Raqam botda kontakt yuborilganda
+    yoki Mini App ichida buyurtma berilganda ro'yxatga tushadi; ikkalasi uchun hisob umumiy. Avval ishlatilgan raqam
+    bilan qayta kelish yangi so'rov hisoblanmaydi. 3-raqam bilan so'rov bloklanadi: botda ⛔ xabari, Mini App'da
+    buyurtma yaratilmaydi (HTTP 403) va foydalanuvchiga qaysi raqamlari ro'yxatda ekani ko'rsatiladi.
+    Faol xodimlar (Telegram ID'si bog'langan) mijozlar nomidan buyurtma bera olishi uchun cheklovdan ozod.
+    Telegram'siz (oddiy brauzerdan) berilgan buyurtmaga cheklov qo'llanmaydi, chunki u yerda Telegram ID yo'q.
   - Mini App ma'lumoti (`initData`) HMAC orqali tekshiriladi.
   - Admin API Bearer token bilan himoyalangan.
 - Telegram sekin ishlasa ham admin kutib qolmaydi: xabarlar fon vazifasida yuboriladi va natijasi (`sent/failed/skipped`) jurnalga yoziladi.
@@ -82,7 +89,7 @@ uvicorn app.main:app --reload --port 8000
 ```
 Birinchi ishga tushishda baza yaratiladi va namunaviy narxlar ro'yxati yoziladi. API hujjatlari: http://localhost:8000/docs
 
-Testlar: `pytest -q` (30 ta test).
+Testlar: `pytest -q` (40 ta test).
 
 > Oldingi versiyadan yangilayotgan bo'lsangiz: bazada yangi jadvallar va ustunlar bor. Sinov bazasi bo'lsa, `laundry.db` faylini o'chirib, qayta ishga tushiring.
 
@@ -108,12 +115,13 @@ Production: `npm run build`. `dist/` papkasini nginx orqali bering, `/api` ni ba
 backend/app/
   main.py          FastAPI ilova, CORS, boshlang'ich ma'lumot
   config.py        .env sozlamalari
-  models.py        Customer, GarmentType, ServiceType, PriceItem, Order, OrderItem, StatusHistory, Notification
+  models.py        Customer, TelegramPhone, GarmentType, ServiceType, PriceItem, Order, OrderItem, StatusHistory, Notification
   pricing.py       Narx va muddat hisoblash (yagona manba)
   lifecycle.py     Holatlar va ruxsat etilgan o'tishlar
   telegram.py      Xabar matnlari, yuborish, initData tekshiruvi, bot buyruqlari
   auth.py          Parol xeshi, sessiyalar, login bloklash
   services.py      Status o'zgartirish + bildirishnoma (admin va kir yuvuvchi uchun umumiy)
+  registration.py  Ro'yxatdan o'tish cheklovi: 1 Telegram ID = ko'pi bilan 2 raqam
   routers/         public, auth (login), admin, washer (kir yuvuvchi), bot (webhook)
   bot_polling.py   Lokal polling rejimi
 backend/tests/     API testlari
@@ -134,7 +142,7 @@ frontend/src/
 **Render (backend):** Root Directory `backend`, Build `pip install -r requirements.txt`,
 Start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, Health check `/api/health`.
 Muhit o'zgaruvchilari: `DATABASE_URL`, `CORS_ORIGINS` (Netlify manzili), `WEBAPP_URL` (Netlify manzili),
-`ADMIN_PASSWORD`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`.
+`ADMIN_PASSWORD`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, ixtiyoriy `MAX_PHONES_PER_TELEGRAM` (standart 2).
 Token bo'lsa, backend ishga tushganda Telegram webhook'ni o'zi o'rnatadi (`RENDER_EXTERNAL_URL` orqali).
 
 **Netlify (frontend):** sozlamalar `netlify.toml` da. Backend manzili `VITE_API_URL` da.

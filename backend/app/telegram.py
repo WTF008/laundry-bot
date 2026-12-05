@@ -16,6 +16,7 @@ from .config import get_settings
 from .database import SessionLocal
 from .lifecycle import ACTIVE, LABELS
 from .models import Customer, DeliveryType, Notification, Order, OrderStatus, StaffRole, StaffUser
+from .registration import PhoneLimitError, register_phone
 from .schemas import normalize_phone
 
 log = logging.getLogger("laundry.telegram")
@@ -300,6 +301,11 @@ def handle_update(db: Session, update: dict) -> None:
             phone = normalize_phone(contact.get("phone_number", ""))
         except ValueError:
             send_message(chat_id, "Hozircha faqat O'zbekiston raqamlari (+998) qo'llab-quvvatlanadi.")
+            return
+        try:
+            register_phone(db, sender["id"], phone)
+        except PhoneLimitError as e:
+            send_message(chat_id, f"⛔ {e}")
             return
         link_chat(db, phone, chat_id, sender.get("first_name") or "Mijoz")
         db.commit()

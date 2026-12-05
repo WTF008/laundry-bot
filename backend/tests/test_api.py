@@ -598,3 +598,75 @@ def test_admin_telegram_id_linked_on_startup(monkeypatch):
         assert admin.telegram_id == 6862946049
         admin.telegram_id = None
         db.commit()
+
+
+# ---------------- Ro'yxatdan o'tish cheklovi: 1 Telegram ID = ko'pi bilan 2 raqam ----------------
+def _tg_order(client, tg_id, phone):
+    return make_order(client, phone=phone) if tg_id is None else client.post(
+        "/api/orders",
+        headers={"X-Telegram-Init-Data": _signed_init_data(tg_id)},
+        json={
+            "customer_name": "Ali",
+            "phone": phone,
+            "items": [{"garment_id": ids(client)[1]["Sochiq"], "service_id": ids(client)[0]["wash"], "quantity": 1}],
+        },
+    )
+
+
+def test_miniapp_third_phone_blocked(client):
+    assert _tg_order(client, 5001, "+998901111111").status_code == 201
+    assert _tg_order(client, 5001, "+998902222222").status_code == 201
+    # Avvalgi raqam bilan qayta buyurtma — yangi so'rov emas
+    assert _tg_order(client, 5001, "90 111 11 11").status_code == 201
+
+    r = _tg_order(client, 5001, "+998903333333")
+    assert r.status_code == 403
+    msg = r.json()["detail"]
+    assert "ko'pi bilan 2 ta" in msg and "+998 90 111 11 11" in msg and "+998 90 222 22 22" in msg
+    # Bloklangan so'rovdan keyin buyurtma ham, mijoz ham yaratilmagan
+    page = client.get("/api/admin/orders", headers=ADMIN).json()
+    assert page["total"] == 3
+    assert all(o["customer"]["phone"] != "+998903333333" for o in page["items"])
+
+    # Boshqa Telegram akkaunt uchun hisob alohida
+    assert _tg_order(client, 5002, "+998903333333").status_code == 201
+    # Telegram'siz (oddiy brauzer) buyurtmaga cheklov tegmaydi
+    assert _tg_order(client, None, "+998904444444").status_code == 201
+
+
+def test_bot_contact_third_phone_blocked(client):
+    for phone in ("998901111111", "998902222222"):
+        client.post("/api/telegram/webhook/hook", json=_contact_update(6001, 6001, phone))
+        assert "ulandi" in SENT[-1][1]
+    client.post("/api/telegram/webhook/hook", json=_contact_update(6001, 6001, "998903333333"))
+    assert SENT[-1][0] == 6001 and SENT[-1][1].startswith("⛔") and "ko'pi bilan 2 ta" in SENT[-1][1]
+    # Mini App ham shu hisobni ko'radi
+    assert _tg_order(client, 6001, "+998903333333").status_code == 403
+    assert _tg_order(client, 6001, "+998902222222").status_code == 201
+
+
+def test_staff_exempt_from_phone_limit(client):
+    me = client.get("/api/auth/me", headers=ADMIN).json()
+    client.patch(f"/api/admin/staff/{me['id']}", headers=ADMIN, json={"telegram_id": 7001})
+    for i in range(1, 5):
+        assert _tg_order(client, 7001, f"+99890000000{i}").status_code == 201
+
+
+def test_phone_limit_configurable_and_backfill(client, monkeypatch):
+    from app import registration
+    from app.config import get_settings
+    from app.database import SessionLocal
+    from app.models import TelegramPhone
+
+    # Cheklovdan oldin bog'langan mijoz: ishga tushganda ro'yxatga yoziladi
+    with SessionLocal() as db:
+        from app.models import Customer
+        db.add(Customer(phone="+998905555555", name="Eski", telegram_chat_id=8001))
+        db.commit()
+        assert registration.backfill(db) == 1
+        assert registration.backfill(db) == 0
+        assert db.query(TelegramPhone).filter_by(telegram_id=8001).count() == 1
+
+    monkeypatch.setattr(get_settings(), "max_phones_per_telegram", 1)
+    assert _tg_order(client, 8001, "+998906666666").status_code == 403
+    assert _tg_order(client, 8001, "+998905555555").status_code == 201

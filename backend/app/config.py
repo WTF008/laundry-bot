@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_webhook_secret: str = "webhook-secret"
     webapp_url: str = ""                 # Mini App manzili (https://...)
+    # Bitta Telegram akkaunt nechta turli raqam bilan ro'yxatdan o'ta oladi (keyingisi bloklanadi)
+    max_phones_per_telegram: int = 2
     # Backendning ochiq manzili. Render'da RENDER_EXTERNAL_URL avtomatik beriladi.
     # Token va shu manzil bo'lsa, ishga tushganda Telegram webhook o'zi o'rnatiladi.
     public_api_url: str = ""

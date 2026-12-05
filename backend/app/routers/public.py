@@ -10,6 +10,7 @@ from ..config import get_settings
 from ..database import get_db
 from ..models import Customer, GarmentType, Order, OrderItem, OrderStatus, ServiceType, StatusHistory
 from ..pricing import PricingError, calculate
+from ..registration import PhoneLimitError, register_phone
 from ..schemas import (
     CatalogOut,
     GarmentOut,
@@ -80,6 +81,16 @@ def create_order(
     except PricingError as e:
         raise HTTPException(422, str(e)) from e
 
+    # Telegram Mini App ichidan ochilgan bo'lsa — xabar shu foydalanuvchiga boradi.
+    # Bitta Telegram ID ko'pi bilan MAX_PHONES_PER_TELEGRAM ta raqam ishlata oladi.
+    tg_user = telegram.verify_init_data(x_telegram_init_data)
+    tg_id = tg_user.get("id") if tg_user else None
+    if tg_id:
+        try:
+            register_phone(db, tg_id, body.phone)
+        except PhoneLimitError as e:
+            raise HTTPException(403, str(e)) from e
+
     customer = db.scalar(select(Customer).where(Customer.phone == body.phone))
     if customer is None:
         customer = Customer(phone=body.phone, name=body.customer_name)
@@ -102,9 +113,8 @@ def create_order(
         total=q.total,
         promised_at=q.promised_at,
     )
-    # Telegram Mini App ichidan ochilgan bo'lsa — xabar shu foydalanuvchiga boradi
-    if tg_user := telegram.verify_init_data(x_telegram_init_data):
-        order.telegram_chat_id = tg_user.get("id")
+    if tg_id:
+        order.telegram_chat_id = tg_id
 
     for ln in q.lines:
         order.items.append(
